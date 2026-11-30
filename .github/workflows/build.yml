@@ -53,7 +53,7 @@ jobs:
       # The gate on three operating systems installs the toolchain directly and does not know
       # nix, so the check of Nix formatting lives here. `nix fmt` takes the formatter from the
       # output of the flake, that is, from the same lock file, and not from the registry
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       - name: nix fmt --ci (Nix here is as the formatter writes it)
         run: nix fmt -- --ci
 
@@ -68,7 +68,7 @@ jobs:
           ref: ${{ inputs.ref }}
 
       # The flake is published, so the cache answers for nixpkgs and the kernels of the build
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
 
       - name: nix build .#molva .#molva-gui
         run: nix build .#molva .#molva-gui --no-link --print-build-logs
