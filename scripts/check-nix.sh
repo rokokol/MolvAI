@@ -420,6 +420,21 @@ rel_path() { # rel_path PATH -> the path as the repository spells it
   case "$1" in "$root"/*) printf '%s' "${1#"$root"/}" ;; *) printf '%s' "$1" ;; esac
 }
 
+# A run with explicit PATH arguments scanned only those paths. An entry for anything else
+# could not have been used, and that says nothing about whether it is stale — the same
+# argument as a rule that never ran. Neither is a directory entry judged here: it covers
+# files this run did not open, and the finding it hides may sit in one of them. Only a
+# whole-repository run judges every entry, and only a scoped one judges the paths it was given
+in_scope() { # in_scope ENTRY_PATH -> could this run have used the entry at all
+  ((${#paths[@]})) || return 0
+  case "$1" in */) return 1 ;; esac
+  local p
+  for p in "${paths[@]}"; do
+    [[ "$(rel_path "$p")" == "$1" ]] && return 0
+  done
+  return 1
+}
+
 excused() { # excused ID PATH — and the entry that did it is marked used
   local id="$1" path eid epath
   path=$(rel_path "$2")
@@ -1155,6 +1170,31 @@ self_test() {
   printf 'file-kebab-case No_Such_File.txt\n' >"$c/check-nix.allow"
   expect_red "$c" "excuses nothing" "an excuse whose finding is gone"
 
+  # …but only when the invocation could have used it. A run with explicit PATH arguments
+  # scanned those paths and no others, so an entry for a path it never opened had no chance
+  # to be used — the rule ran, the file did not
+  c=$(copy scoped-allow-plant)
+  printf 'options-namespaced nix/package.nix\n' >"$c/check-nix.allow"
+  scoped_status=0
+  scoped_out=$(nested "$c" "$c/module.nix" 2>&1) || scoped_status=$?
+  ((scoped_status == 0)) ||
+    die "self-test: an excuse for a path this run never scanned was called stale (exit $scoped_status):"$'\n'"$scoped_out"
+  planted=$((planted + 1))
+
+  # The same entry with that file among the scanned paths, and no finding on it, is stale.
+  # Scope narrows what a run may judge; it does not switch the judgement off
+  c=$(copy scoped-allow-stale-plant)
+  printf 'options-namespaced module.nix\n' >"$c/check-nix.allow"
+  scoped_status=0
+  scoped_out=$(nested "$c" "$c/module.nix" 2>&1) || scoped_status=$?
+  ((scoped_status != 0)) ||
+    die "self-test: an excuse for a scanned path that covered nothing passed"
+  case "$scoped_out" in
+    *"excuses nothing"*) ;;
+    *) die "self-test: a stale excuse in scope was rejected for the wrong reason: $scoped_out" ;;
+  esac
+  planted=$((planted + 1))
+
   # …and an excuse for a rule that did not run this invocation is not stale. A run cannot
   # tell a dead excuse from one whose rule never got its turn, so it must not guess.
   # Both shapes below are what the nix flake check sandbox hands a consumer
@@ -1621,7 +1661,8 @@ check_lock
 # that says nothing about whether the excuse is stale. The nix flake check sandbox meets
 # both cases: it sees no git repository, so it checks no name, and --static leaves the
 # evaluated rules out. Without this, a repository goes red in the sandbox alone, over an
-# excuse that is correct everywhere else
+# excuse that is correct everywhere else. A path this invocation never scanned is the same
+# case seen from the file instead of the rule, and in_scope holds it to the same treatment
 idle_rules=""
 ((names_read || ${#paths[@]})) || idle_rules="$idle_rules file-kebab-case"
 ((static == 0 && unforced == 0)) || idle_rules="$idle_rules flake-formatter meta-description-grammar meta-license"
@@ -1630,6 +1671,7 @@ if [[ -s "$work/allow" ]]; then
   while IFS=$'\t' read -r eid epath; do
     [[ -n "$eid" ]] || continue
     case " $idle_rules " in *" $eid "*) continue ;; esac
+    in_scope "$epath" || continue
     grep -qxF "$eid	$epath" "$work/allow.used" ||
       finding "$allow_file: \"$eid $epath\" excuses nothing — the finding it covered is gone"
   done <"$work/allow"
