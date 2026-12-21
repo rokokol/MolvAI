@@ -1163,11 +1163,12 @@ if ((! proxy_only)); then
     # of that line is where the name can be looked for and nowhere else
     where=$(awk -F'\t' '
       $2 == "call" && $6 ~ /^(sed|awk|head|tail|cat|grep|cut)$/ && $7 ~ /(^| )\$( |$)/ { print $1 }' "$tree" |
-      sort -un | while IFS= read -r n; do
-      grep -q 'BASH_SOURCE' <<<"$(sed -n "${n}p" "$script")" || continue
-      printf ' — line %s has: %s\n' "$n" "$(sed -n "${n}s/^[[:space:]]*//p" "$script")"
-      break
-    done)
+      sort -un |
+      while IFS= read -r n; do
+        grep -q 'BASH_SOURCE' <<<"$(sed -n "${n}p" "$script")" || continue
+        printf ' — line %s has: %s\n' "$n" "$(sed -n "${n}s/^[[:space:]]*//p" "$script")"
+        break
+      done)
     finding "$name --help prints other text through a pipe than from the file, at exit 0: under bash <(…) it reads its own source${where:-, by a path no grep here can name}; print the help from a heredoc"
   fi
   # The two runs above are the last thing --bash-only does: they ask this bash a question

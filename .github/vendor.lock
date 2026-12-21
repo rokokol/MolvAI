@@ -10,7 +10,7 @@ scripts/markers/ rokokol/tests-skill markers/ f82cadb0c1a297a37f322cb03a5b13f0d5
 .github/workflows/flakehub-publish.yml rokokol/ci-skill templates/github/workflows/flakehub-publish.yml 60e6f6474bb792a0452699f4b1dce8d32a5e8a63 832289c8e286a1a2a8580db4fe0512000364ed05 manual
 scripts/check-comments.sh rokokol/code-comments-skill check-comments.sh 8ccc6f74dd074afae844c94692d90685686199c0 0f4b375fe91b86a1ddfe1b447667ad98133afcb6
 scripts/check-prose.sh rokokol/create-readme-skill check-prose.sh 613639eb6ec2a73209bb1f7d1ba103e9d1c90db7 0438eca6ca155baf2b5fbbd8157747ec3619b579
-scripts/check-sh.sh rokokol/bash-best-practices-skill check-sh.sh 1045482d25b5f2ec63655c62a45ca3961317c00d 37cb4b54dc245288c711b9665c9b4aedc496b1ce
+scripts/check-sh.sh rokokol/bash-best-practices-skill check-sh.sh 119c1be4b933701aba15726a4ccd98441869778b 494e0aa48e7ab07ea7f510784b20300951ea0394
 site/assets/vendor/ddlc/ddlc-ui.css rokokol/ddlc-themes dist/ddlc-ui.css 2e1dde21dd1570110b6a82009e0c2399ee9bbf65 a454d30941a8d4de4bb0086b046ef618fa14c042
 site/assets/vendor/ddlc/ddlc-tokens.css rokokol/ddlc-themes dist/ddlc-tokens.css 5dcc8907c67cf60287349d8085992e4edd3a86bc b23d4ef1456ed7743fdb44a13f6dc3d78d26efad
 site/assets/vendor/ddlc/ddlc-report.css rokokol/ddlc-themes dist/ddlc-report.css 2e1dde21dd1570110b6a82009e0c2399ee9bbf65 df84c50961c5140f0a7813e93dc37195520b2f28
