@@ -436,41 +436,19 @@ mod tests {
         assert!(error.to_string().contains("did not start"), "{error}");
     }
 
-    /// A `hyprctl` on the disk that answers like one of the two compositors. The real command
-    /// writes its reply to stdout, so the fake does the same
     #[cfg(unix)]
     mod fake_hyprctl {
         use super::*;
-        use std::os::unix::fs::PermissionsExt;
-        use std::path::{Path, PathBuf};
-        use std::sync::atomic::{AtomicU64, Ordering};
+        use std::os::unix::fs::symlink;
+        use std::path::Path;
 
-        static NEXT: AtomicU64 = AtomicU64::new(0);
-
-        fn script(dir: &Path, lua_reply: &str, legacy_reply: &str) -> PathBuf {
-            // Parallel tests must never name the same executable: a test that opens its script
-            // while another one still writes it gets ETXTBSY from execve
-            let unique = NEXT.fetch_add(1, Ordering::Relaxed);
-            let name = format!("hyprctl-{}-{unique}", std::process::id());
-            let path = dir.join(&name);
-            let staged = dir.join(format!("{name}.tmp"));
-            let text = format!(
-                "#!/bin/sh\ncase \"$2\" in\n  hl.dsp.*) echo '{lua_reply}' ;;\n  *) echo '{legacy_reply}' ;;\nesac\n"
-            );
-            // The rename leaves no writer behind when execve starts the interpreter
-            std::fs::write(&staged, text).expect("the fake hyprctl is written");
-            let mut mode = std::fs::metadata(&staged)
-                .expect("the fake exists")
-                .permissions();
-            mode.set_mode(0o755);
-            std::fs::set_permissions(&staged, mode).expect("the fake is executable");
-            std::fs::rename(&staged, &path).expect("the fake hyprctl is named");
-            path
-        }
-
-        fn run_fake(lua_reply: &str, legacy_reply: &str) -> Result<Dialect, InjectError> {
+        fn run_fake(case: &str) -> Result<Dialect, InjectError> {
+            let fixture =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/hyprctl-fixture");
             let dir = tempfile::tempdir().expect("a temporary directory");
-            let program = script(dir.path(), lua_reply, legacy_reply);
+            let program = dir.path().join(case);
+            // The link name selects a reply without a write handle on the executable
+            symlink(fixture, &program).expect("a link to the fake hyprctl");
             send_shortcut(
                 program.to_str().expect("the path is UTF-8"),
                 LUA_COPY,
@@ -478,22 +456,19 @@ mod tests {
             )
         }
 
-        // One test, not four: each case writes and executes a script, and parallel cases
-        // collide on the same executable with ETXTBSY
         #[test]
         fn the_reply_of_hyprctl_decides_the_dialect() {
-            assert_eq!(run_fake("ok", "unknown request").unwrap(), Dialect::Lua);
-            assert_eq!(run_fake("unknown request", "ok").unwrap(), Dialect::Legacy);
+            assert_eq!(run_fake("lua").unwrap(), Dialect::Lua);
+            assert_eq!(run_fake("legacy").unwrap(), Dialect::Legacy);
 
             // An old Hyprland answers "unknown request" and still exits 0
-            let error = run_fake("unknown request", "unknown request").unwrap_err();
+            let error = run_fake("unknown").unwrap_err();
             assert!(matches!(error, InjectError::Failed(_)), "{error}");
-            assert!(error.to_string().contains("unknown request"), "{error}");
+            assert_eq!(error.to_string().matches("unknown request").count(), 2);
 
             // The Lua dispatcher of 0.56 prints a warning and exits 0 when it refuses
-            let error =
-                run_fake("warning: window not found", "warning: window not found").unwrap_err();
-            assert!(error.to_string().contains("window not found"), "{error}");
+            let error = run_fake("warning").unwrap_err();
+            assert_eq!(error.to_string().matches("window not found").count(), 2);
         }
     }
 

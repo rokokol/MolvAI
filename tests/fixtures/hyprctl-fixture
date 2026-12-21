@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+
+[ "$#" -eq 2 ] && [ "$1" = dispatch ] || exit 2
+case "$2" in
+  hl.dsp.*) dialect=lua ;;
+  'sendshortcut '*) dialect=legacy ;;
+  *) exit 2 ;;
+esac
+
+case "${0##*/}:$dialect" in
+  lua:lua | legacy:legacy) printf '%s\n' ok ;;
+  lua:legacy | legacy:lua | unknown:*) printf '%s\n' 'unknown request' ;;
+  warning:*) printf '%s\n' 'warning: window not found' ;;
+  *) exit 2 ;;
+esac
