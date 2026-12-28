@@ -16,6 +16,8 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+#[cfg(target_os = "linux")]
+use keyring_core as keyring;
 use tracing::warn;
 
 use crate::config::{Config, LlmConfig, RemoteSttConfig};
@@ -49,11 +51,20 @@ pub trait SecretStore {
     fn delete(&self, name: &str) -> Result<(), SecretError>;
 }
 
-/// OS store through the `keyring` crate; the service is [`SERVICE`], the user is the entry name
+/// OS credential store. The service is [`SERVICE`], and the user is the entry name
 #[derive(Debug, Default, Clone, Copy)]
 pub struct OsKeyring;
 
 impl OsKeyring {
+    #[cfg(target_os = "linux")]
+    fn entry(name: &str) -> Result<keyring::Entry, SecretError> {
+        // A failed connection must not block later calls after the service becomes available
+        let store: std::sync::Arc<keyring::CredentialStore> =
+            zbus_secret_service_keyring_store::Store::new().map_err(|error| convert(&error))?;
+        keyring::Entry::new_in_store(&store, SERVICE, name).map_err(|error| convert(&error))
+    }
+
+    #[cfg(not(target_os = "linux"))]
     fn entry(name: &str) -> Result<keyring::Entry, SecretError> {
         keyring::Entry::new(SERVICE, name).map_err(|error| convert(&error))
     }

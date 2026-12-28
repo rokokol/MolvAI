@@ -123,15 +123,7 @@ reqwest = { version = "0.13", default-features = false, features = [
 sha2 = "0.11"
 # Encryption of the journal texts by the journal.encrypt setting (AEAD, RustCrypto, MIT/Apache-2.0)
 chacha20poly1305 = "0.11"
-# The OS key store: Secret Service (Linux, pure Rust through zbus, without libdbus),
-# Credential Manager (Windows), Keychain (macOS). The license is MIT/Apache-2.0
-keyring = { version = "3", default-features = false, features = [
-    "async-secret-service",
-    "async-io",
-    "crypto-rust",
-    "windows-native",
-    "apple-native",
-] }
+keyring = { version = "3", default-features = false, features = ["windows-native", "apple-native"] }
 indicatif = "0.18"
 clap_complete = "4"
 
